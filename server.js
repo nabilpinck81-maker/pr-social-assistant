@@ -1,4 +1,3 @@
-
 const express = require("express");
 const path = require("path");
 
@@ -18,7 +17,7 @@ function auth(req, res, next) {
   next();
 }
 
-async function worker(endpoint, params = {}, method = "GET") {
+async function worker(endpoint, params = {}) {
   if (!TOKEN) throw new Error("Clé API absente sur Render.");
 
   const query = new URLSearchParams({
@@ -26,9 +25,7 @@ async function worker(endpoint, params = {}, method = "GET") {
     ...params
   });
 
-  const options = { method };
-
-  const response = await fetch(`${BASE}/${endpoint}?${query}`, options);
+  const response = await fetch(`${BASE}/${endpoint}?${query}`);
   const raw = await response.text();
 
   let data;
@@ -68,7 +65,7 @@ app.post("/api/accounts", auth, async (req, res) => {
 app.post("/api/order", auth, async (req, res) => {
   try {
     const data = await worker("getOrder", {
-      service_id: String(req.body.service_id || ""),
+      service_id: String(req.body.service_id || "2"),
       account_identity: String(req.body.account_id || "")
     });
     res.json(data);
@@ -102,3 +99,4 @@ app.post("/api/ignore", auth, async (req, res) => {
 app.listen(PORT, () => {
   console.log("PR Social Assistant prêt sur le port " + PORT);
 });
+
