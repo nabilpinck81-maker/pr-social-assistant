@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="fr">
 <head>
@@ -8,74 +7,165 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1220;color:#f8fafc;font:16px system-ui}
-main{max-width:650px;margin:auto;padding:22px}
-h1{font-size:25px}
-p,.muted{color:#aab7ca}
+main{max-width:650px;margin:auto;padding:20px}
 .card{background:#151f30;border:1px solid #334155;border-radius:15px;padding:17px;margin:15px 0}
-input,button{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;margin:7px 0;font-size:16px}
-input{background:#0b1220;color:white}
+input,button,select{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;margin:7px 0;font-size:16px}
+input,select{background:#0b1220;color:white}
 button{background:#2563eb;color:white;border:0;font-weight:650}
-button.secondary{background:#334155}
-.status{white-space:pre-wrap;color:#cbd5e1}
+.secondary{background:#334155}
+.status{white-space:pre-wrap;overflow-wrap:anywhere;color:#cbd5e1}
+.muted{color:#aab7ca}
 .warn{color:#fbbf24}
+[hidden]{display:none!important}
+a{color:#60a5fa;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main>
 <h1>PR Social Assistant</h1>
-<p class="muted">Tableau de bord mobile PR.SOCIAL.</p>
+<p class="muted">Tableau de bord mobile PR.SOCIAL</p>
+
 <section class="card" id="login">
 <h2>Connexion</h2>
 <input id="password" type="password" placeholder="Mot de passe du tableau de bord">
 <button onclick="login()">Se connecter</button>
 </section>
+
 <section class="card" id="panel" hidden>
 <h2>Commandes</h2>
 <button onclick="callApi('/api/services')">Voir les services</button>
 <button class="secondary" onclick="callApi('/api/accounts')">Voir les comptes et limites</button>
-<h3>Récupérer une tâche</h3>
-<input id="account" placeholder="ID du compte PR.SOCIAL">
+
+<h3>Compte Instagram</h3>
+<input id="account" value="madiso.n2" placeholder="Nom du compte">
+
+<h3>Choisir une tâche</h3>
+<select id="service">
+<option value="2">Like Instagram — ID 2</option>
+<option value="1">Follow Instagram — ID 1</option>
+</select>
 <button onclick="getOrder()">Récupérer une tâche</button>
-<div id="task" class="status"></div>
-<h3>Signaler manuellement</h3>
+
+<div class="card">
+<h3>Tâche actuelle</h3>
+<div id="task" class="status">Aucune tâche récupérée.</div>
+<div id="tasklink"></div>
+</div>
+
+<h3>Validation</h3>
 <input id="order" placeholder="ID de la tâche">
 <button onclick="report('/api/check')">Signaler comme terminée</button>
 <button class="secondary" onclick="report('/api/ignore')">Libérer la tâche</button>
+
+<h3>Résultat</h3>
 <div id="output" class="status"></div>
 </section>
+
 <section class="card">
-<p class="warn"><b>Important :</b> ce tableau de bord n'automatise pas les likes, abonnements ou commentaires. Effectue toi-même l'action dans Instagram, puis signale-la ici.</p>
+<p class="warn"><b>Important :</b> effectue toi-même l'action dans Instagram. Ce tableau de bord ne réalise pas automatiquement les likes ou abonnements.</p>
 </section>
 </main>
+
 <script>
 let secret="";
+
 async function request(url,body={}){
-const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-dashboard-password":secret},body:JSON.stringify(body)});
-const d=await r.json();
-if(!r.ok)throw new Error(d.error||"Erreur");
-return d;
+ const r=await fetch(url,{
+  method:"POST",
+  headers:{
+   "Content-Type":"application/json",
+   "x-dashboard-password":secret
+  },
+  body:JSON.stringify(body)
+ });
+ const d=await r.json();
+ if(!r.ok)throw new Error(d.error||"Erreur");
+ return d;
 }
-function show(x){document.getElementById("output").textContent=JSON.stringify(x,null,2)}
+
+function show(x){
+ document.getElementById("output").textContent=
+ typeof x==="string"?x:JSON.stringify(x,null,2);
+}
+
 async function login(){
-secret=document.getElementById("password").value;
-try{
-await request("/api/services");
-document.getElementById("login").hidden=true;
-document.getElementById("panel").hidden=false;
-show("Connecté au serveur.");
-}catch(e){secret="";alert(e.message)}
+ secret=document.getElementById("password").value;
+ try{
+  await request("/api/services");
+  document.getElementById("login").hidden=true;
+  document.getElementById("panel").hidden=false;
+  show("Connecté au serveur.");
+ }catch(e){
+  secret="";
+  alert(e.message);
+ }
 }
-async function callApi(url){try{show(await request(url))}catch(e){show(e.message)}}
+
+async function callApi(url){
+ try{show(await request(url))}
+ catch(e){show(e.message)}
+}
+
 async function getOrder(){
-try{
-const d=await request("/api/order",{account_id:document.getElementById("account").value});
-document.getElementById("task").textContent=JSON.stringify(d,null,2);
-}catch(e){show(e.message)}
+ const account=document.getElementById("account").value.trim();
+ const service=document.getElementById("service").value;
+
+ if(!account){
+  show("Entre le nom du compte.");
+  return;
+ }
+
+ try{
+  const d=await request("/api/order",{
+   account_id:account,
+   service_id:service
+  });
+
+  const task=d.response||d;
+  document.getElementById("task").textContent=
+   JSON.stringify(d,null,2);
+
+  if(task.id){
+   document.getElementById("order").value=task.id;
+  }
+
+  const link=document.getElementById("tasklink");
+  link.replaceChildren();
+
+  if(task.url && task.url.startsWith("https://www.instagram.com/")){
+   const a=document.createElement("a");
+   a.href=task.url;
+   a.target="_blank";
+   a.rel="noopener noreferrer";
+   a.textContent="Ouvrir la publication Instagram";
+   link.appendChild(a);
+  }
+
+  show("Tâche récupérée. Effectue l'action manuellement.");
+ }catch(e){
+  show(e.message);
+ }
 }
+
 async function report(url){
-try{show(await request(url,{account_id:document.getElementById("account").value,order_id:document.getElementById("order").value}))}
-catch(e){show(e.message)}
+ const account=document.getElementById("account").value.trim();
+ const order=document.getElementById("order").value.trim();
+
+ if(!account||!order){
+  show("Il manque le compte ou l'ID de tâche.");
+  return;
+ }
+
+ try{
+  show(await request(url,{
+   account_id:account,
+   order_id:order
+  }));
+ }catch(e){
+  show(e.message);
+ }
 }
 </script>
 </body>
 </html>
+
