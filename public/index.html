@@ -1,0 +1,81 @@
+
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PR Social Assistant</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#f8fafc;font:16px system-ui}
+main{max-width:650px;margin:auto;padding:22px}
+h1{font-size:25px}
+p,.muted{color:#aab7ca}
+.card{background:#151f30;border:1px solid #334155;border-radius:15px;padding:17px;margin:15px 0}
+input,button{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;margin:7px 0;font-size:16px}
+input{background:#0b1220;color:white}
+button{background:#2563eb;color:white;border:0;font-weight:650}
+button.secondary{background:#334155}
+.status{white-space:pre-wrap;color:#cbd5e1}
+.warn{color:#fbbf24}
+</style>
+</head>
+<body>
+<main>
+<h1>PR Social Assistant</h1>
+<p class="muted">Tableau de bord mobile PR.SOCIAL.</p>
+<section class="card" id="login">
+<h2>Connexion</h2>
+<input id="password" type="password" placeholder="Mot de passe du tableau de bord">
+<button onclick="login()">Se connecter</button>
+</section>
+<section class="card" id="panel" hidden>
+<h2>Commandes</h2>
+<button onclick="callApi('/api/services')">Voir les services</button>
+<button class="secondary" onclick="callApi('/api/accounts')">Voir les comptes et limites</button>
+<h3>Récupérer une tâche</h3>
+<input id="account" placeholder="ID du compte PR.SOCIAL">
+<button onclick="getOrder()">Récupérer une tâche</button>
+<div id="task" class="status"></div>
+<h3>Signaler manuellement</h3>
+<input id="order" placeholder="ID de la tâche">
+<button onclick="report('/api/check')">Signaler comme terminée</button>
+<button class="secondary" onclick="report('/api/ignore')">Libérer la tâche</button>
+<div id="output" class="status"></div>
+</section>
+<section class="card">
+<p class="warn"><b>Important :</b> ce tableau de bord n'automatise pas les likes, abonnements ou commentaires. Effectue toi-même l'action dans Instagram, puis signale-la ici.</p>
+</section>
+</main>
+<script>
+let secret="";
+async function request(url,body={}){
+const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-dashboard-password":secret},body:JSON.stringify(body)});
+const d=await r.json();
+if(!r.ok)throw new Error(d.error||"Erreur");
+return d;
+}
+function show(x){document.getElementById("output").textContent=JSON.stringify(x,null,2)}
+async function login(){
+secret=document.getElementById("password").value;
+try{
+await request("/api/services");
+document.getElementById("login").hidden=true;
+document.getElementById("panel").hidden=false;
+show("Connecté au serveur.");
+}catch(e){secret="";alert(e.message)}
+}
+async function callApi(url){try{show(await request(url))}catch(e){show(e.message)}}
+async function getOrder(){
+try{
+const d=await request("/api/order",{account_id:document.getElementById("account").value});
+document.getElementById("task").textContent=JSON.stringify(d,null,2);
+}catch(e){show(e.message)}
+}
+async function report(url){
+try{show(await request(url,{account_id:document.getElementById("account").value,order_id:document.getElementById("order").value}))}
+catch(e){show(e.message)}
+}
+</script>
+</body>
+</html>
